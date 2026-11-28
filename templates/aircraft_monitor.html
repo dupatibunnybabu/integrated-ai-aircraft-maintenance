@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aircraft Defect Detection | Maintenance System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="navbar-brand">
+                <span class="brand-icon">✈️</span>
+                <span>Aircraft Maintenance System</span>
+            </a>
+            <ul class="navbar-menu">
+                <li><a href="/" class="nav-link">Home</a></li>
+                <li><a href="/aircraft-monitor" class="nav-link active">Defect Detection</a></li>
+                <li><a href="/battery-estimation" class="nav-link">Battery RUL</a></li>
+                <li><a href="/jet-cycles" class="nav-link">Jet Cycles</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">🔍 Aircraft Defect Detection</h1>
+            <p class="page-subtitle">
+                Upload an aircraft image to detect surface defects using advanced YOLOv8 computer vision
+            </p>
+        </div>
+
+        <!-- Alert Messages -->
+        <div id="alertContainer"></div>
+
+        <!-- Upload Section -->
+        <div class="upload-section" id="uploadSection">
+            <div class="upload-icon">📤</div>
+            <h3 style="margin-bottom: 1rem; color: #60a5fa;">Upload Aircraft Image</h3>
+            <p style="color: var(--metallic-silver); margin-bottom: 1.5rem;">
+                Supported formats: JPG, JPEG, PNG (Max 16MB)
+            </p>
+            <input type="file" id="imageInput" accept="image/*" />
+            <label for="imageInput" class="btn btn-primary upload-label">
+                Choose Image
+            </label>
+            <div id="imagePreview" class="mt-3" style="display: none;">
+                <img id="previewImg" class="image-preview" alt="Preview" />
+                <div style="margin-top: 1.5rem;">
+                    <button onclick="analyzeImage()" class="btn btn-primary" id="analyzeBtn">
+                        🔬 Analyze for Defects
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingSection" class="loading hidden">
+            <div class="spinner"></div>
+            <p style="color: var(--metallic-silver);">Analyzing image... Please wait</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="results-section hidden">
+            <h2 class="results-title">
+                <span>📊</span> Detection Results
+            </h2>
+
+            <!-- Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <span class="stat-value" id="totalDefects">0</span>
+                    <span class="stat-label">Total Defects Found</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="defectTypes">0</span>
+                    <span class="stat-label">Defect Types</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="avgConfidence">0%</span>
+                    <span class="stat-label">Avg. Confidence</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value" id="statusIndicator">✓</span>
+                    <span class="stat-label">Analysis Status</span>
+                </div>
+            </div>
+
+            <!-- Annotated Image -->
+            <div style="margin-top: 2rem; text-align: center;">
+                <h3 style="color: #60a5fa; margin-bottom: 1rem;">Annotated Image</h3>
+                <img id="resultImage" class="image-preview" alt="Result" style="max-width: 100%; border-radius: 0.5rem;" />
+            </div>
+
+            <!-- Defect Details Table -->
+            <div id="detectionsContainer" style="margin-top: 2rem;">
+                <h3 style="color: #60a5fa; margin-bottom: 1rem;">Detected Defects</h3>
+                <table class="detections-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Defect Type</th>
+                            <th>Confidence</th>
+                            <th>Location (x, y, w, h)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="detectionsBody">
+                        <!-- Will be populated by JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Defect Type Distribution -->
+            <div id="distributionContainer" style="margin-top: 2rem;">
+                <h3 style="color: #60a5fa; margin-bottom: 1rem;">Defect Distribution</h3>
+                <div id="distributionGrid" class="stats-grid">
+                    <!-- Will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2024 Aircraft Maintenance Prediction System</p>
+    </footer>
+
+    <script>
+        let selectedFile = null;
+
+        // Handle file selection
+        document.getElementById('imageInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                selectedFile = file;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    document.getElementById('previewImg').src = e.target.result;
+                    document.getElementById('imagePreview').style.display = 'block';
+                    document.getElementById('resultsSection').classList.add('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Analyze image function
+        async function analyzeImage() {
+            if (!selectedFile) {
+                showAlert('Please select an image first', 'error');
+                return;
+            }
+
+            // Show loading
+            document.getElementById('loadingSection').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('analyzeBtn').disabled = true;
+
+            const formData = new FormData();
+            formData.append('file', selectedFile);
+
+            try {
+                const response = await fetch('/predict-defects', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    displayResults(data);
+                    showAlert('Analysis completed successfully!', 'success');
+                } else {
+                    showAlert(data.error || 'Analysis failed', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showAlert('Network error. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingSection').classList.add('hidden');
+                document.getElementById('analyzeBtn').disabled = false;
+            }
+        }
+
+        // Display results function
+        function displayResults(data) {
+            // Update statistics
+            document.getElementById('totalDefects').textContent = data.statistics.total_defects;
+            document.getElementById('defectTypes').textContent = Object.keys(data.statistics.defect_types).length;
+            
+            // Calculate average confidence
+            const avgConf = data.detections.length > 0 
+                ? (data.detections.reduce((sum, d) => sum + d.confidence, 0) / data.detections.length * 100).toFixed(1)
+                : 0;
+            document.getElementById('avgConfidence').textContent = avgConf + '%';
+            document.getElementById('statusIndicator').textContent = data.statistics.total_defects > 0 ? '⚠️' : '✓';
+
+            // Display annotated image
+            document.getElementById('resultImage').src = data.image;
+
+            // Populate detections table
+            const tbody = document.getElementById('detectionsBody');
+            tbody.innerHTML = '';
+            
+            data.detections.forEach((det, index) => {
+                const row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${index + 1}</td>
+                    <td><span class="badge badge-${det.class}">${det.class}</span></td>
+                    <td>${(det.confidence * 100).toFixed(1)}%</td>
+                    <td>${det.bbox.map(v => v.toFixed(0)).join(', ')}</td>
+                `;
+            });
+
+            // Display defect distribution
+            const distGrid = document.getElementById('distributionGrid');
+            distGrid.innerHTML = '';
+            
+            for (const [defectType, count] of Object.entries(data.statistics.defect_types)) {
+                distGrid.innerHTML += `
+                    <div class="stat-card">
+                        <span class="stat-value">${count}</span>
+                        <span class="stat-label">${defectType}</span>
+                    </div>
+                `;
+            }
+
+            // Show results section
+            document.getElementById('resultsSection').classList.remove('hidden');
+            
+            // Scroll to results
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // Show alert function
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} show`;
+            alert.textContent = message;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alert);
+            
+            setTimeout(() => {
+                alert.classList.remove('show');
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

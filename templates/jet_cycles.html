@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jet Engine Cycles Prediction | Maintenance System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="navbar-brand">
+                <span class="brand-icon">✈️</span>
+                <span>Aircraft Maintenance System</span>
+            </a>
+            <ul class="navbar-menu">
+                <li><a href="/" class="nav-link">Home</a></li>
+                <li><a href="/aircraft-monitor" class="nav-link">Defect Detection</a></li>
+                <li><a href="/battery-estimation" class="nav-link">Battery RUL</a></li>
+                <li><a href="/jet-cycles" class="nav-link active">Jet Cycles</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">🚀 Jet Engine Cycles Prediction</h1>
+            <p class="page-subtitle">
+                Predict remaining operational cycles using turbofan sensor data and deep learning
+            </p>
+        </div>
+
+        <!-- Alert Messages -->
+        <div id="alertContainer"></div>
+
+        <!-- Input Form -->
+        <div class="results-section">
+            <h2 class="results-title">
+                <span>⚙️</span> Turbofan Sensor Parameters
+            </h2>
+            
+            <form id="jetForm" onsubmit="predictJetCycles(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Cycle</label>
+                        <input type="number" class="form-input" id="cycle" 
+                               placeholder="Operating cycle number" step="1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">LPC Outlet Temperature (°R)</label>
+                        <input type="number" class="form-input" id="lpc_outlet_temp" 
+                               placeholder="Low Pressure Compressor" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">LPT Outlet Temperature (°R)</label>
+                        <input type="number" class="form-input" id="lpt_outlet_temp" 
+                               placeholder="Low Pressure Turbine" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">HPC Outlet Pressure (psia)</label>
+                        <input type="number" class="form-input" id="hpc_outlet_pressure" 
+                               placeholder="High Pressure Compressor" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">HPC Outlet Static Pressure (psia)</label>
+                        <input type="number" class="form-input" id="hpc_outlet_static_pressure" 
+                               placeholder="Static pressure" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Fuel Flow to Ps30 Ratio (pps/psia)</label>
+                        <input type="number" class="form-input" id="fuel_flow_ratio" 
+                               placeholder="Ratio value" step="0.01" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Bypass Ratio</label>
+                        <input type="number" class="form-input" id="bypass_ratio" 
+                               placeholder="Engine bypass ratio" step="0.01" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Bleed Enthalpy</label>
+                        <input type="number" class="form-input" id="bleed_enthalpy" 
+                               placeholder="Enthalpy value" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">HPT Cool Air Flow</label>
+                        <input type="number" class="form-input" id="hpt_cool_air_flow" 
+                               placeholder="High Pressure Turbine" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">LPT Cool Air Flow</label>
+                        <input type="number" class="form-input" id="lpt_cool_air_flow" 
+                               placeholder="Low Pressure Turbine" step="0.1" value="0" required />
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 2rem;">
+                    <button type="submit" class="btn btn-primary" id="predictBtn">
+                        🔮 Predict Remaining Cycles
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingSection" class="loading hidden">
+            <div class="spinner"></div>
+            <p style="color: var(--metallic-silver);">Calculating prediction... Please wait</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="results-section hidden">
+            <h2 class="results-title">
+                <span>📊</span> Prediction Results
+            </h2>
+
+            <div style="text-align: center; padding: 2rem;">
+                <div style="font-size: 1.25rem; color: var(--metallic-silver); margin-bottom: 1rem;">
+                    Remaining Operational Cycles
+                </div>
+                <div style="font-size: 4rem; font-weight: 800; color: var(--accent-cyan); margin-bottom: 0.5rem;">
+                    <span id="predictedCycles">0</span>
+                </div>
+                <div style="font-size: 1.5rem; color: var(--metallic-silver);">
+                    <span id="predictedUnit">cycles</span>
+                </div>
+
+                <!-- Engine Health Status -->
+                <div id="healthStatus" style="margin-top: 2rem; padding: 1.5rem; border-radius: 0.5rem; background: rgba(59, 130, 246, 0.1);">
+                    <div style="font-size: 1.125rem; font-weight: 600; color: #60a5fa; margin-bottom: 0.5rem;">
+                        Engine Health Status
+                    </div>
+                    <div id="statusText" style="font-size: 1.5rem; font-weight: 700;">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Maintenance Timeline -->
+                <div style="margin-top: 2rem;">
+                    <h3 style="color: #60a5fa; margin-bottom: 1rem;">Maintenance Timeline</h3>
+                    <div id="timeline" class="stats-grid">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Recommendations -->
+                <div id="recommendations" style="margin-top: 2rem; text-align: left;">
+                    <h3 style="color: #60a5fa; margin-bottom: 1rem;">Recommendations</h3>
+                    <ul id="recommendationsList" style="list-style: none; color: var(--light-gray); line-height: 1.8;">
+                        <!-- Will be populated by JavaScript -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2024 Aircraft Maintenance Prediction System</p>
+    </footer>
+
+    <script>
+        async function predictJetCycles(event) {
+            event.preventDefault();
+
+            // Get form values
+            const data = {
+                cycle: document.getElementById('cycle').value,
+                lpc_outlet_temp: document.getElementById('lpc_outlet_temp').value,
+                lpt_outlet_temp: document.getElementById('lpt_outlet_temp').value,
+                hpc_outlet_pressure: document.getElementById('hpc_outlet_pressure').value,
+                hpc_outlet_static_pressure: document.getElementById('hpc_outlet_static_pressure').value,
+                fuel_flow_ratio: document.getElementById('fuel_flow_ratio').value,
+                bypass_ratio: document.getElementById('bypass_ratio').value,
+                bleed_enthalpy: document.getElementById('bleed_enthalpy').value,
+                hpt_cool_air_flow: document.getElementById('hpt_cool_air_flow').value,
+                lpt_cool_air_flow: document.getElementById('lpt_cool_air_flow').value
+            };
+
+            // Show loading
+            document.getElementById('loadingSection').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('predictBtn').disabled = true;
+
+            try {
+                const response = await fetch('/predict-jet-cycles', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    displayResults(result);
+                    showAlert('Prediction completed successfully!', 'success');
+                } else {
+                    showAlert(result.error || 'Prediction failed', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showAlert('Network error. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingSection').classList.add('hidden');
+                document.getElementById('predictBtn').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            const predictedCycles = data.predicted_cycles;
+            
+            // Update values
+            document.getElementById('predictedCycles').textContent = predictedCycles;
+            document.getElementById('predictedUnit').textContent = data.unit;
+
+            // Determine health status
+            let statusColor, statusText, statusEmoji;
+            if (predictedCycles > 100) {
+                statusColor = '#10b981';
+                statusText = 'Excellent - Engine Healthy';
+                statusEmoji = '✅';
+            } else if (predictedCycles > 50) {
+                statusColor = '#3b82f6';
+                statusText = 'Good - Normal Operation';
+                statusEmoji = '👍';
+            } else if (predictedCycles > 25) {
+                statusColor = '#f59e0b';
+                statusText = 'Caution - Plan Maintenance';
+                statusEmoji = '⚠️';
+            } else {
+                statusColor = '#ef4444';
+                statusText = 'Critical - Immediate Action Required';
+                statusEmoji = '🚨';
+            }
+
+            document.getElementById('statusText').innerHTML = `
+                <span style="color: ${statusColor};">${statusEmoji} ${statusText}</span>
+            `;
+
+            // Generate timeline
+            const timeline = document.getElementById('timeline');
+            const quarterCycles = Math.floor(predictedCycles / 4);
+            
+            timeline.innerHTML = `
+                <div class="stat-card">
+                    <span class="stat-value">${quarterCycles * 1}</span>
+                    <span class="stat-label">Next Inspection (25%)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">${quarterCycles * 2}</span>
+                    <span class="stat-label">Mid-life Service (50%)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">${quarterCycles * 3}</span>
+                    <span class="stat-label">Major Maintenance (75%)</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">${predictedCycles}</span>
+                    <span class="stat-label">End of Life (100%)</span>
+                </div>
+            `;
+
+            // Generate recommendations
+            const recList = document.getElementById('recommendationsList');
+            recList.innerHTML = '';
+            
+            const recommendations = [];
+            
+            if (predictedCycles < 25) {
+                recommendations.push('🚨 Schedule immediate engine overhaul');
+                recommendations.push('🔧 Perform comprehensive inspection');
+                recommendations.push('📋 Review all maintenance logs');
+                recommendations.push('⚠️ Ground aircraft if necessary');
+                recommendations.push('📞 Contact engine manufacturer');
+            } else if (predictedCycles < 50) {
+                recommendations.push('⚠️ Plan maintenance window within 2-4 weeks');
+                recommendations.push('🔍 Increase inspection frequency');
+                recommendations.push('📊 Monitor all sensor readings closely');
+                recommendations.push('🛠️ Prepare for potential component replacement');
+            } else if (predictedCycles < 100) {
+                recommendations.push('📅 Schedule routine maintenance');
+                recommendations.push('✅ Continue normal operation');
+                recommendations.push('📈 Monitor performance trends');
+                recommendations.push('🔧 Plan next service interval');
+            } else {
+                recommendations.push('✅ Engine operating optimally');
+                recommendations.push('📅 Continue regular monitoring');
+                recommendations.push('💡 Maintain current operational practices');
+                recommendations.push('📊 Review performance data periodically');
+            }
+
+            recommendations.forEach(rec => {
+                recList.innerHTML += `<li style="padding: 0.5rem 0;">${rec}</li>`;
+            });
+
+            // Show results
+            document.getElementById('resultsSection').classList.remove('hidden');
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} show`;
+            alert.textContent = message;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alert);
+            
+            setTimeout(() => {
+                alert.classList.remove('show');
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

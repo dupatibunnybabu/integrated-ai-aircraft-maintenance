@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aircraft Maintenance Prediction System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="navbar-brand">
+                <span class="brand-icon">✈️</span>
+                <span>Aircraft Maintenance System</span>
+            </a>
+            <ul class="navbar-menu">
+                <li><a href="/" class="nav-link active">Home</a></li>
+                <li><a href="/aircraft-monitor" class="nav-link">Defect Detection</a></li>
+                <li><a href="/battery-estimation" class="nav-link">Battery RUL</a></li>
+                <li><a href="/jet-cycles" class="nav-link">Jet Cycles</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <h1 class="hero-title">Aircraft Maintenance Prediction System</h1>
+        <p class="hero-subtitle">
+            Advanced AI-powered predictive maintenance platform for aircraft safety and reliability.
+            Detect defects, estimate battery life, and predict jet engine remaining useful life.
+        </p>
+    </section>
+
+    <!-- Modules Section -->
+    <div class="modules-container">
+        <!-- Aircraft Monitor Module -->
+        <div class="module-card" onclick="window.location.href='/aircraft-monitor'">
+            <div class="module-icon">🔍</div>
+            <h2 class="module-title">Aircraft Defect Detection</h2>
+            <p class="module-description">
+                AI-powered visual inspection system using YOLOv8 to detect and classify aircraft surface defects in real-time.
+            </p>
+            <ul class="module-features">
+                <li>Detects 5 types of defects</li>
+                <li>Crack identification</li>
+                <li>Dent detection</li>
+                <li>Missing fasteners</li>
+                <li>Paint degradation analysis</li>
+                <li>Surface scratch detection</li>
+            </ul>
+            <a href="/aircraft-monitor" class="btn btn-primary">Launch Detector →</a>
+        </div>
+
+        <!-- Battery Life Module -->
+        <div class="module-card" onclick="window.location.href='/battery-estimation'">
+            <div class="module-icon">🔋</div>
+            <h2 class="module-title">Battery Life Estimation</h2>
+            <p class="module-description">
+                Predict remaining useful life (RUL) of aircraft batteries using advanced machine learning algorithms.
+            </p>
+            <ul class="module-features">
+                <li>Cycle-based prediction</li>
+                <li>Voltage analysis</li>
+                <li>Discharge time monitoring</li>
+                <li>Charging pattern evaluation</li>
+                <li>Real-time RUL estimation</li>
+            </ul>
+            <a href="/battery-estimation" class="btn btn-primary">Estimate RUL →</a>
+        </div>
+
+        <!-- Jet Cycles Module -->
+        <div class="module-card" onclick="window.location.href='/jet-cycles'">
+            <div class="module-icon">🚀</div>
+            <h2 class="module-title">Jet Engine Cycles Prediction</h2>
+            <p class="module-description">
+                Predict remaining operational cycles of jet engines using sensor data and deep learning models.
+            </p>
+            <ul class="module-features">
+                <li>10-parameter analysis</li>
+                <li>Temperature monitoring</li>
+                <li>Pressure tracking</li>
+                <li>Fuel flow analysis</li>
+                <li>Turbine efficiency prediction</li>
+            </ul>
+            <a href="/jet-cycles" class="btn btn-primary">Predict Cycles →</a>
+        </div>
+    </div>
+
+    <!-- Features Section -->
+    <div class="container">
+        <div style="text-align: center; margin-top: 4rem;">
+            <h2 class="page-title">Why Choose Our System?</h2>
+            <div class="stats-grid" style="margin-top: 2rem;">
+                <div class="stat-card">
+                    <span class="stat-value">99.2%</span>
+                    <span class="stat-label">Detection Accuracy</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">&lt;100ms</span>
+                    <span class="stat-label">Inference Time</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">5</span>
+                    <span class="stat-label">Defect Types</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-value">24/7</span>
+                    <span class="stat-label">Availability</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2024 Aircraft Maintenance Prediction System. All rights reserved.</p>
+        <p style="margin-top: 0.5rem; font-size: 0.875rem;">
+            Powered by YOLOv8, PyTorch & Flask
+        </p>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

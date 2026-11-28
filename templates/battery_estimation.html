@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Battery Life Estimation | Maintenance System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="/" class="navbar-brand">
+                <span class="brand-icon">✈️</span>
+                <span>Aircraft Maintenance System</span>
+            </a>
+            <ul class="navbar-menu">
+                <li><a href="/" class="nav-link">Home</a></li>
+                <li><a href="/aircraft-monitor" class="nav-link">Defect Detection</a></li>
+                <li><a href="/battery-estimation" class="nav-link active">Battery RUL</a></li>
+                <li><a href="/jet-cycles" class="nav-link">Jet Cycles</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Page Header -->
+    <div class="container">
+        <div class="page-header">
+            <h1 class="page-title">🔋 Battery Life Estimation</h1>
+            <p class="page-subtitle">
+                Predict remaining useful life (RUL) of aircraft batteries based on operational parameters
+            </p>
+        </div>
+
+        <!-- Alert Messages -->
+        <div id="alertContainer"></div>
+
+        <!-- Input Form -->
+        <div class="results-section">
+            <h2 class="results-title">
+                <span>📝</span> Battery Parameters
+            </h2>
+            
+            <form id="batteryForm" onsubmit="predictBatteryLife(event)">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label class="form-label">Cycle Index</label>
+                        <input type="number" class="form-input" id="cycle_index" 
+                               placeholder="Enter cycle number" step="1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Discharge Time (seconds)</label>
+                        <input type="number" class="form-input" id="discharge_time" 
+                               placeholder="Enter discharge time" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Decrement 3.6-3.4V Time (seconds)</label>
+                        <input type="number" class="form-input" id="decrement_time" 
+                               placeholder="Enter decrement time" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Max Voltage Discharged (V)</label>
+                        <input type="number" class="form-input" id="max_voltage" 
+                               placeholder="Enter max voltage" step="0.01" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Min Voltage Charged (V)</label>
+                        <input type="number" class="form-input" id="min_voltage" 
+                               placeholder="Enter min voltage" step="0.01" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Time at 4.15V (seconds)</label>
+                        <input type="number" class="form-input" id="time_at_415v" 
+                               placeholder="Enter time at 4.15V" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Time Constant Current (seconds)</label>
+                        <input type="number" class="form-input" id="time_constant_current" 
+                               placeholder="Enter constant current time" step="0.1" value="0" required />
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Charging Time (seconds)</label>
+                        <input type="number" class="form-input" id="charging_time" 
+                               placeholder="Enter charging time" step="0.1" value="0" required />
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin-top: 2rem;">
+                    <button type="submit" class="btn btn-primary" id="predictBtn">
+                        🔮 Predict Remaining Life
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingSection" class="loading hidden">
+            <div class="spinner"></div>
+            <p style="color: var(--metallic-silver);">Calculating prediction... Please wait</p>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="results-section hidden">
+            <h2 class="results-title">
+                <span>📊</span> Prediction Results
+            </h2>
+
+            <div style="text-align: center; padding: 2rem;">
+                <div style="font-size: 1.25rem; color: var(--metallic-silver); margin-bottom: 1rem;">
+                    Predicted Remaining Battery Life
+                </div>
+                <div style="font-size: 4rem; font-weight: 800; color: var(--accent-cyan); margin-bottom: 0.5rem;">
+                    <span id="predictedLife">0</span>
+                </div>
+                <div style="font-size: 1.5rem; color: var(--metallic-silver);">
+                    <span id="predictedUnit">cycles</span>
+                </div>
+
+                <!-- Health Status -->
+                <div id="healthStatus" style="margin-top: 2rem; padding: 1.5rem; border-radius: 0.5rem; background: rgba(59, 130, 246, 0.1);">
+                    <div style="font-size: 1.125rem; font-weight: 600; color: #60a5fa; margin-bottom: 0.5rem;">
+                        Battery Health Status
+                    </div>
+                    <div id="statusText" style="font-size: 1.5rem; font-weight: 700;">
+                        <!-- Will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <!-- Recommendations -->
+                <div id="recommendations" style="margin-top: 2rem; text-align: left;">
+                    <h3 style="color: #60a5fa; margin-bottom: 1rem;">Recommendations</h3>
+                    <ul id="recommendationsList" style="list-style: none; color: var(--light-gray); line-height: 1.8;">
+                        <!-- Will be populated by JavaScript -->
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <p>&copy; 2024 Aircraft Maintenance Prediction System</p>
+    </footer>
+
+    <script>
+        async function predictBatteryLife(event) {
+            event.preventDefault();
+
+            // Get form values
+            const data = {
+                cycle_index: document.getElementById('cycle_index').value,
+                discharge_time: document.getElementById('discharge_time').value,
+                decrement_time: document.getElementById('decrement_time').value,
+                max_voltage: document.getElementById('max_voltage').value,
+                min_voltage: document.getElementById('min_voltage').value,
+                time_at_415v: document.getElementById('time_at_415v').value,
+                time_constant_current: document.getElementById('time_constant_current').value,
+                charging_time: document.getElementById('charging_time').value
+            };
+
+            // Show loading
+            document.getElementById('loadingSection').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            document.getElementById('predictBtn').disabled = true;
+
+            try {
+                const response = await fetch('/predict-battery', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (result.success) {
+                    displayResults(result);
+                    showAlert('Prediction completed successfully!', 'success');
+                } else {
+                    showAlert(result.error || 'Prediction failed', 'error');
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                showAlert('Network error. Please try again.', 'error');
+            } finally {
+                document.getElementById('loadingSection').classList.add('hidden');
+                document.getElementById('predictBtn').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            const predictedLife = data.predicted_life;
+            
+            // Update values
+            document.getElementById('predictedLife').textContent = Math.round(predictedLife);
+            document.getElementById('predictedUnit').textContent = data.unit;
+
+            // Determine health status
+            let statusColor, statusText, statusEmoji;
+            if (predictedLife > 150) {
+                statusColor = '#10b981';
+                statusText = 'Excellent';
+                statusEmoji = '✅';
+            } else if (predictedLife > 100) {
+                statusColor = '#3b82f6';
+                statusText = 'Good';
+                statusEmoji = '👍';
+            } else if (predictedLife > 50) {
+                statusColor = '#f59e0b';
+                statusText = 'Fair - Monitor Closely';
+                statusEmoji = '⚠️';
+            } else {
+                statusColor = '#ef4444';
+                statusText = 'Critical - Replace Soon';
+                statusEmoji = '🚨';
+            }
+
+            document.getElementById('statusText').innerHTML = `
+                <span style="color: ${statusColor};">${statusEmoji} ${statusText}</span>
+            `;
+
+            // Generate recommendations
+            const recList = document.getElementById('recommendationsList');
+            recList.innerHTML = '';
+            
+            const recommendations = [];
+            
+            if (predictedLife < 50) {
+                recommendations.push('⚠️ Schedule immediate battery replacement');
+                recommendations.push('🔍 Perform comprehensive battery health check');
+                recommendations.push('📅 Plan maintenance window within next 7 days');
+            } else if (predictedLife < 100) {
+                recommendations.push('📊 Monitor battery performance closely');
+                recommendations.push('🔧 Schedule preventive maintenance');
+                recommendations.push('📈 Track degradation trends');
+            } else {
+                recommendations.push('✅ Battery health is good');
+                recommendations.push('📅 Continue regular monitoring schedule');
+                recommendations.push('💡 Maintain current operational practices');
+            }
+
+            recommendations.forEach(rec => {
+                recList.innerHTML += `<li style="padding: 0.5rem 0;">${rec}</li>`;
+            });
+
+            // Show results
+            document.getElementById('resultsSection').classList.remove('hidden');
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function showAlert(message, type) {
+            const alertContainer = document.getElementById('alertContainer');
+            const alert = document.createElement('div');
+            alert.className = `alert alert-${type} show`;
+            alert.textContent = message;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alert);
+            
+            setTimeout(() => {
+                alert.classList.remove('show');
+            }, 5000);
+        }
+    </script>
+</body>
+</html>
